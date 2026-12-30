@@ -33,6 +33,7 @@ EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_API_BASE_URL = "https://openidconnect.googleapis.com/v1/"
+GOOGLE_DISCOVERY_URL = "https://accounts.google.com/.well-known/openid-configuration"
 
 
 class GoogleAccountConflict(Exception):
@@ -50,6 +51,7 @@ def init_google_oauth(app: Flask) -> None:
         authorize_url=GOOGLE_AUTH_URL,
         access_token_url=GOOGLE_TOKEN_URL,
         api_base_url=GOOGLE_API_BASE_URL,
+        server_metadata_url=GOOGLE_DISCOVERY_URL,
         client_kwargs={"scope": "openid email profile"},
     )
     app.extensions["google_oauth"] = oauth

@@ -7,6 +7,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlparse
 
 import pytest
+from authlib.integrations.base_client.sync_app import OAuth2Mixin
 
 from app import create_app
 from config import TestConfig
@@ -25,7 +26,19 @@ def client(tmp_path: Path):
 
 
 @pytest.fixture()
-def oauth_client(tmp_path: Path):
+def oauth_client(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(
+        OAuth2Mixin,
+        "load_server_metadata",
+        lambda _self: {
+            "issuer": "https://accounts.google.com",
+            "authorization_endpoint": "https://accounts.google.com/o/oauth2/v2/auth",
+            "token_endpoint": "https://oauth2.googleapis.com/token",
+            "userinfo_endpoint": "https://openidconnect.googleapis.com/v1/userinfo",
+            "jwks_uri": "https://www.googleapis.com/oauth2/v3/certs",
+        },
+    )
+
     class OAuthConfig(TestConfig):
         DATABASE_PATH = tmp_path / "oauth.db"
         GOOGLE_CLIENT_ID = "demo-client-id.apps.googleusercontent.com"
