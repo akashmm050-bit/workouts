@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Log In — FitRule AI{% endblock %}
+
+{% block content %}
+<div class="auth-shell">
+  <div class="auth-visual">
+    <span class="badge badge-rule mb-2" style="width:fit-content;">EXPERT SYSTEM ACCESS</span>
+    <h2>Welcome back to smarter, safer training.</h2>
+    <p class="mt-1">Sign in with your Google account or email to access your AI body workout plans, IF–THEN rule traces, weekly schedule, and downloadable PDF/CSV reports.</p>
+    <div class="rule-code-line mt-3">
+      <span class="kw-if">IF</span> user.authenticated <span class="kw-op">=</span> true<br>
+      <span class="kw-then">THEN</span> analyze body facts → run rules → export PDF/CSV
+    </div>
+  </div>
+
+  <div class="auth-panel">
+    <div class="auth-card">
+      <div class="auth-tabs" role="tablist">
+        <a href="{{ url_for('auth.login', next=next_url) }}" class="auth-tab active" role="tab" aria-selected="true">Log In</a>
+        <a href="{{ url_for('auth.register', next=next_url) }}" class="auth-tab" role="tab" aria-selected="false">Create Account</a>
+      </div>
+
+      <h1 style="font-size:1.65rem;">Welcome Back</h1>
+      <p class="text-muted" style="font-size:0.88rem;">Sign in with your Google account or email to continue.</p>
+
+      {% if error %}
+      <div class="alert alert-danger mb-2" role="alert"><span>{{ error }}</span></div>
+      {% endif %}
+
+      <a href="{{ url_for('auth.google_login', intent='login', next=next_url) }}" class="btn-google" id="googleSignInBtn">
+        <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+          <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+          <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+          <path fill="#FBBC05" d="M10.53 28.59a14.5 14.5 0 0 1 0-9.18l-7.98-6.19a24 24 0 0 0 0 21.56l7.98-6.19z"/>
+          <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+        </svg>
+        Continue with Google
+      </a>
+
+      <div class="auth-divider">or sign in with email</div>
+
+      <form method="post" action="{{ url_for('auth.login') }}" style="display:flex; flex-direction:column; gap:0.95rem;">
+        <input type="hidden" name="next" value="{{ next_url }}">
+        <div class="form-group">
+          <label class="form-label" for="email">Email Address</label>
+          <input class="form-control" type="email" id="email" name="email" value="{{ email }}" placeholder="you@example.com" required autofocus>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="password">Password</label>
+          <input class="form-control" type="password" id="password" name="password" placeholder="Enter your password" required>
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg" style="width:100%;">Sign In →</button>
+      </form>
+
+      <div class="alert alert-info mt-3" style="flex-direction:column; gap:0.4rem;">
+        <div style="font-size:0.82rem;">
+          <strong>Demo Email Account:</strong><br>
+          Email: <code>demo@fitrule.ai</code> · Password: <code>DemoPass123!</code>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" id="fillDemoBtn" style="width:fit-content;">Fill Demo Credentials</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if not google_configured %}
+<div class="modal-backdrop {% if request.args.get('google_setup') == '1' %}open{% endif %}" id="googleModal" role="dialog" aria-modal="true" aria-labelledby="googleModalTitle">
+  <div class="modal-dialog" style="max-width:560px;">
+    <div class="modal-header">
+      <h3 id="googleModalTitle" style="margin:0;">Connect Real Google OAuth 2.0</h3>
+      <button type="button" class="modal-close" data-close-modal="googleModal" aria-label="Close">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:0.88rem;">To sign in with your actual Google account, Google requires a real OAuth Client ID and Secret for this app:</p>
+      <ol style="padding-left:1.25rem; font-size:0.85rem; color:var(--text-700); display:flex; flex-direction:column; gap:0.45rem; margin-bottom:0.9rem;">
+        <li>Open <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener" class="text-green" style="font-weight:700; text-decoration:underline;">Google Cloud Console → Credentials</a> and create an <strong>OAuth client ID</strong> (Web application).</li>
+        <li>Add Authorized JavaScript origin: <code>{{ google_origin }}</code><br>Add Authorized redirect URI: <code>{{ google_redirect_uri }}</code></li>
+        <li>Add these environment variables in your host dashboard (Render / Railway) or local <code>.env</code> file:</li>
+      </ol>
+      <div class="rule-expression" style="font-size:0.77rem;">
+        GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com<br>
+        GOOGLE_CLIENT_SECRET=your-client-secret<br>
+        GOOGLE_REDIRECT_URI={{ google_redirect_uri }}
+      </div>
+      <div class="flex-wrap mt-2" style="gap:0.5rem;">
+        <button type="button" class="btn btn-outline btn-sm" onclick="navigator.clipboard?.writeText('{{ google_origin }}');window.showToast?.('Copied origin!')">Copy Origin</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="navigator.clipboard?.writeText('{{ google_redirect_uri }}');window.showToast?.('Copied redirect URI!')">Copy Redirect URI</button>
+        <a href="{{ url_for('auth.google_login', intent='login', next=next_url) }}" class="btn btn-primary btn-sm">Retry Google Sign-In →</a>
+      </div>
+      <p class="text-muted mb-0 mt-2" style="font-size:0.82rem;">Once saved, click <strong>Retry Google Sign-In</strong> to open Google's real account chooser.</p>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const btn = document.getElementById("fillDemoBtn");
+  if (btn) {
+    btn.addEventListener("click", () => {
+      document.getElementById("email").value = "demo@fitrule.ai";
+      document.getElementById("password").value = "DemoPass123!";
+    });
+  }
+</script>
+{% endblock %}

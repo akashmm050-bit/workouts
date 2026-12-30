@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block title %}Fitness Profile — FitRule AI{% endblock %}
+
+{% block content %}
+<section class="page-banner">
+  <div class="container">
+    <span class="badge badge-rule mb-1">WORKING MEMORY INPUT</span>
+    <h1>Your Fitness Profile</h1>
+    <p>Update your personal metrics, goals, equipment, and limitations. Saving automatically re-runs the IF–THEN rule inference engine.</p>
+  </div>
+</section>
+
+<section class="section-sm">
+  <div class="container">
+    <div id="profileErrors" class="alert alert-danger mb-2" style="display:none;" role="alert"></div>
+
+    <div class="grid-3" style="align-items:start;">
+      <form id="profileForm" class="card" style="grid-column: span 2;">
+        <h3 class="mb-2">Personal &amp; Biometric Details</h3>
+        <div class="form-grid mb-3">
+          <div class="form-group">
+            <label class="form-label" for="age">Age (years) *</label>
+            <input class="form-control" type="number" id="age" name="age" min="13" max="100" required
+              value="{{ profile.age if profile else 25 }}">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="gender">Gender (optional)</label>
+            <select class="form-control" id="gender" name="gender">
+              {% for opt in gender_options %}
+              <option value="{{ opt }}" {% if profile and profile.gender == opt %}selected{% endif %}>{{ opt }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="weight_kg">Weight (kg) *</label>
+            <input class="form-control" type="number" id="weight_kg" name="weight_kg" min="25" max="300" step="0.1" required
+              value="{{ profile.weight_kg if profile else 72 }}">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="height_cm">Height (cm) *</label>
+            <input class="form-control" type="number" id="height_cm" name="height_cm" min="100" max="250" step="0.5" required
+              value="{{ profile.height_cm if profile else 172 }}">
+          </div>
+        </div>
+
+        <h3 class="mb-2">Goals, Experience &amp; Schedule</h3>
+        <div class="form-grid mb-3">
+          <div class="form-group">
+            <label class="form-label" for="fitness_goal">Primary Fitness Goal *</label>
+            <select class="form-control" id="fitness_goal" name="fitness_goal" required>
+              {% for opt in goal_options %}
+              <option value="{{ opt }}" {% if profile and profile.fitness_goal == opt %}selected{% endif %}>{{ opt }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="experience_level">Experience Level *</label>
+            <select class="form-control" id="experience_level" name="experience_level" required>
+              {% for opt in experience_options %}
+              <option value="{{ opt }}" {% if profile and profile.experience_level == opt %}selected{% endif %}>{{ opt }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="available_time_min">Available Time per Session (min) *</label>
+            <input class="form-control" type="number" id="available_time_min" name="available_time_min" min="10" max="180" required
+              value="{{ profile.available_time_min if profile else 30 }}">
+            <span class="form-hint">≤ 20 min activates Express Workout rule <code>R06</code>.</span>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="workout_location">Workout Location *</label>
+            <select class="form-control" id="workout_location" name="workout_location" required>
+              {% for opt in location_options %}
+              <option value="{{ opt }}" {% if profile and profile.workout_location == opt %}selected{% endif %}>{{ opt }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="days_per_week">Workout Days per Week *</label>
+            <select class="form-control" id="days_per_week" name="days_per_week">
+              {% for d in [2,3,4,5,6,7] %}
+              <option value="{{ d }}" {% if (profile and profile.days_per_week == d) or (not profile and d == 4) %}selected{% endif %}>{{ d }} days / week</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <h3 class="mb-1">Available Equipment</h3>
+        <p class="form-hint mb-2">Selecting <strong>Home + None</strong> triggers rule <code>R04</code> (bodyweight-only workouts).</p>
+        <div class="chip-group mb-3">
+          {% set selected_eq = profile.equipment if profile else ['None'] %}
+          {% for opt in equipment_options %}
+          <label class="chip-option">
+            <input type="checkbox" name="equipment" value="{{ opt }}" {% if opt in selected_eq %}checked{% endif %}>
+            {{ opt }}
+          </label>
+          {% endfor %}
+        </div>
+
+        <h3 class="mb-1">Physical Limitations &amp; Health Considerations</h3>
+        <p class="form-hint mb-2">High-priority safety rules (<code>R20–R24</code>) automatically override conflicting exercises.</p>
+        <div class="chip-group mb-3">
+          {% set selected_lim = profile.limitations if profile else ['None'] %}
+          {% for opt in limitation_options %}
+          <label class="chip-option {% if opt != 'None' %}chip-danger{% endif %}">
+            <input type="checkbox" name="limitations" value="{{ opt }}" {% if opt in selected_lim %}checked{% endif %}>
+            {{ opt }}
+          </label>
+          {% endfor %}
+        </div>
+
+        <h3 class="mb-1">Workout Preferences (Optional)</h3>
+        <p class="form-hint mb-2">Fine-tunes pacing and exercise selection (e.g., <code>R14</code> Calm &amp; Mindful, <code>R27</code> Low Impact).</p>
+        <div class="chip-group mb-3">
+          {% set selected_pref = profile.preferences if profile else [] %}
+          {% for opt in preference_options %}
+          <label class="chip-option">
+            <input type="checkbox" name="preferences" value="{{ opt }}" {% if opt in selected_pref %}checked{% endif %}>
+            {{ opt }}
+          </label>
+          {% endfor %}
+        </div>
+
+        <div class="flex-between" style="padding-top:1rem; border-top:1px solid var(--border);">
+          <a href="{{ url_for('page.dashboard') }}" class="btn btn-outline">Cancel</a>
+          <button type="submit" class="btn btn-primary btn-lg" id="saveProfileBtn">Save Profile &amp; Generate Plan →</button>
+        </div>
+      </form>
+
+      <!-- Live BMI Sidebar -->
+      <div style="display:flex; flex-direction:column; gap:1.25rem;">
+        <div class="bmi-readout">
+          <span class="badge badge-rule mb-2">LIVE DERIVED FACT</span>
+          <div style="font-size:0.84rem; color:rgba(255,255,255,0.72); margin-bottom:0.4rem;">Calculated Body Mass Index</div>
+          <div class="bmi-number" id="bmiValue">—</div>
+          <div style="font-weight:700; margin-top:0.35rem; font-size:0.95rem;" id="bmiCategory">Enter height &amp; weight</div>
+          <div class="bmi-scale">
+            <div class="bmi-marker" id="bmiMarker" style="left:40%;"></div>
+          </div>
+          <div style="display:flex; justify-content:space-between; font-size:0.72rem; color:rgba(255,255,255,0.65);">
+            <span>15</span><span>18.5</span><span>25</span><span>30</span><span>40</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <h4>Rules Influenced by Your Facts</h4>
+          <ul style="padding-left:1.15rem; font-size:0.85rem; color:var(--text-700); display:flex; flex-direction:column; gap:0.45rem; margin:0.5rem 0 0;">
+            <li><strong>BMI ≥ 30 + Weight Loss</strong> → <code>R17</code> activates joint-safe fat burn.</li>
+            <li><strong>BMI &lt; 18.5 + Muscle Gain</strong> → <code>R18</code> limits excess cardio.</li>
+            <li><strong>Age ≥ 55 + Beginner</strong> → <code>R19</code> caps intensity safely.</li>
+            <li><strong>Time ≤ 20 min</strong> → <code>R06</code> builds Express 3–4 drill session.</li>
+            <li><strong>Knee/Back/Shoulder/Wrist Pain</strong> → <code>R20–R24</code> override risky moves.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/profile.js') }}"></script>
+{% endblock %}

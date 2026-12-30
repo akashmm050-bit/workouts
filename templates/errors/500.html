@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Server Error — FitRule AI{% endblock %}
+{% block content %}
+<div class="container section" style="text-align:center; max-width:560px;">
+  <span class="badge badge-red mb-2">ERROR 500</span>
+  <h1 style="font-size:2.2rem;">Something Went Wrong</h1>
+  <p class="text-muted">An unexpected error occurred while processing your request. Please try again in a moment.</p>
+  <div class="flex-wrap" style="justify-content:center; margin-top:1.5rem;">
+    <a href="{{ url_for('page.home') }}" class="btn btn-primary">Return Home</a>
+  </div>
+</div>
+{% endblock %}

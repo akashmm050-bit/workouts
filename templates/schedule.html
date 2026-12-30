@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Weekly Workout Schedule — FitRule AI{% endblock %}
+
+{% block content %}
+<section class="page-banner">
+  <div class="container flex-between">
+    <div>
+      <span class="badge badge-rule mb-1">7-DAY ADAPTIVE CALENDAR</span>
+      <h1>Weekly Workout Schedule</h1>
+      <p>
+        {% if latest_rec %}
+          Balanced around <strong>{{ profile.days_per_week if profile else 4 }} active days/week</strong> with recovery spacing tailored to your matched rules.
+        {% else %}
+          Generate a workout plan to populate your 7-day calendar.
+        {% endif %}
+      </p>
+    </div>
+    <div class="export-group no-print">
+      {% if latest_rec %}
+        <a href="{{ url_for('api.export_schedule', fmt='pdf') }}" class="btn btn-primary btn-sm">↓ Schedule PDF</a>
+        <a href="{{ url_for('api.export_schedule', fmt='csv') }}" class="btn btn-ghost-light btn-sm">↓ Schedule CSV</a>
+        <button type="button" class="btn btn-ghost-light btn-sm" onclick="window.print()">Print PDF</button>
+      {% else %}
+        <a href="{{ url_for('page.profile') }}" class="btn btn-primary">Set Up Profile →</a>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<section class="section-sm">
+  <div class="container">
+    {% if not latest_rec %}
+      <div class="card" style="text-align:center; padding:3rem;">
+        <h2>No Schedule Available Yet</h2>
+        <p class="text-muted">Complete your fitness profile so our expert system can build your weekly rotation.</p>
+        <a href="{{ url_for('page.profile') }}" class="btn btn-primary btn-lg">Create Profile →</a>
+      </div>
+    {% else %}
+      <div class="flex-between mb-2">
+        <div class="flex-wrap">
+          <span class="badge badge-green">Active Day</span>
+          <span class="badge badge-slate">Rest &amp; Recovery</span>
+          <span class="badge badge-navy">Logged Completed ✓</span>
+        </div>
+        <span class="text-muted" style="font-size:0.86rem;">Today: <strong>{{ today_name }}</strong></span>
+      </div>
+
+      <div class="calendar-grid">
+        {% for d in latest_rec.weekly_schedule %}
+        {% set iso_date = week_dates_map.get(d.day, '') %}
+        {% set is_done = iso_date in completed_set %}
+        {% set is_today = d.day == today_name %}
+        <article class="day-card {% if d.is_rest_day %}rest{% endif %} {% if is_today %}today{% endif %} {% if is_done %}completed{% endif %}">
+          <div class="flex-between" style="gap:0.35rem;">
+            <strong style="font-size:0.95rem; color:var(--navy-900);">{{ d.day }}</strong>
+            {% if is_done %}
+              <span class="badge badge-green">Done ✓</span>
+            {% elif is_today %}
+              <span class="badge badge-navy">Today</span>
+            {% elif d.is_rest_day %}
+              <span class="badge badge-slate">Rest</span>
+            {% endif %}
+          </div>
+          <div style="font-size:0.75rem; color:var(--text-500); font-weight:600;">{{ iso_date }}</div>
+          <h4 style="font-size:0.95rem; margin:0; color:{% if d.is_rest_day %}var(--text-700){% else %}var(--green-700){% endif %};">
+            {{ d.focus }}
+          </h4>
+          <div style="font-size:0.78rem; color:var(--text-500);">
+            {% if d.duration_min %}{{ d.duration_min }} min · ~{{ d.calories }} kcal{% else %}Full Rest Day{% endif %}
+          </div>
+
+          <ul class="day-ex-list">
+            {% for ex in d.exercises %}
+            <li>
+              {{ ex.name }}
+              <div style="font-size:0.72rem; font-weight:500; color:var(--text-500);">{{ ex.duration_min }} min · {{ ex.category }}</div>
+            </li>
+            {% endfor %}
+          </ul>
+
+          {% if not is_done and d.duration_min > 0 %}
+            <button type="button" class="btn btn-outline btn-sm no-print" style="width:100%;"
+              data-complete-day="{{ d.day }}" data-date="{{ iso_date }}">Mark Done</button>
+          {% elif is_done %}
+            <div style="text-align:center; font-size:0.78rem; font-weight:700; color:var(--green-700); padding:0.35rem;">Completed for this week</div>
+          {% endif %}
+        </article>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

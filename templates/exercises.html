@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Exercise Library — FitRule AI{% endblock %}
+
+{% block content %}
+<section class="page-banner">
+  <div class="container flex-between">
+    <div>
+      <span class="badge badge-rule mb-1">KNOWLEDGE BASE ASSETS · AI COMPATIBILITY</span>
+      <h1>Exercise Library</h1>
+      <p>Explore {{ exercises|length }} curated exercises and run instant AI body &amp; rule-engine compatibility analysis.</p>
+    </div>
+    <div class="export-group no-print">
+      <button type="button" class="btn btn-primary btn-sm" id="analyzeBatchBtn">✦ AI Analyze Filtered Set</button>
+      <a href="{{ url_for('api.export_exercises', fmt='pdf') }}" id="exportExPdf" class="btn btn-ghost-light btn-sm">↓ PDF</a>
+      <a href="{{ url_for('api.export_exercises', fmt='csv') }}" id="exportExCsv" class="btn btn-ghost-light btn-sm">↓ CSV</a>
+      <button type="button" class="btn btn-ghost-light btn-sm" onclick="window.print()">Print</button>
+    </div>
+  </div>
+</section>
+
+<section class="section-sm">
+  <div class="container">
+    {% if not profile %}
+    <div class="alert alert-info mb-2 no-print">
+      <span><strong>AI Profile Tip:</strong> Analyzing using baseline guest profile (70 kg, 172 cm, General Fitness, Beginner). <a href="{{ url_for('auth.login') }}" style="text-decoration:underline; font-weight:700;">Log in</a> to personalize scores against your exact body &amp; injury limits.</span>
+    </div>
+    {% endif %}
+
+    <div class="filter-bar">
+      <div class="flex-wrap">
+        <button type="button" class="tab-btn active" data-cat-tab="All">All</button>
+        {% for cat in categories %}
+        <button type="button" class="tab-btn" data-cat-tab="{{ cat }}">{{ cat }}</button>
+        {% endfor %}
+      </div>
+      <div class="flex-wrap">
+        <select class="form-control" id="filterDifficulty" style="width:auto; padding:0.45rem 0.75rem; font-size:0.84rem;" aria-label="Filter by difficulty">
+          <option value="All">All Levels</option>
+          <option value="Beginner">Beginner</option>
+          <option value="Intermediate">Intermediate</option>
+          <option value="Advanced">Advanced</option>
+        </select>
+        <select class="form-control" id="filterLocation" style="width:auto; padding:0.45rem 0.75rem; font-size:0.84rem;" aria-label="Filter by location">
+          <option value="All">Home &amp; Gym</option>
+          <option value="Home">Home Compatible</option>
+          <option value="Gym">Gym Compatible</option>
+        </select>
+        <input type="search" class="form-control" id="filterSearch" placeholder="Search exercise or muscle…" style="width:220px; padding:0.45rem 0.8rem; font-size:0.84rem;">
+      </div>
+    </div>
+
+    <div class="flex-between mb-2">
+      <span class="text-muted" style="font-size:0.86rem; font-weight:600;" id="exerciseCount">{{ exercises|length }} exercises shown</span>
+    </div>
+
+    <div id="batchAnalysisBox" style="display:none;" class="mb-3"></div>
+
+    <div class="grid-3" id="exerciseGrid">
+      {% for ex in exercises %}
+      <article class="cat-card" data-ex-card
+        data-category="{{ ex.category }}"
+        data-difficulty="{{ ex.difficulty }}"
+        data-location="{{ ex.location }}"
+        data-search="{{ ex.name }} {{ ex.category }} {{ ex.target_muscles }} {{ ex.secondary_tags|join(' ') }}">
+        <div class="cat-card-media">
+          <img src="{{ ex.image_url }}" alt="{{ ex.name }}" loading="lazy">
+          <span class="badge badge-green exercise-media-tag">{{ ex.category }}</span>
+          <span class="badge badge-navy exercise-media-diff">{{ ex.difficulty }}</span>
+        </div>
+        <div class="cat-card-body">
+          <div class="flex-between mb-1">
+            <h3 style="margin:0; font-size:1.06rem;">{{ ex.name }}</h3>
+            <strong class="text-green" style="font-size:0.88rem; white-space:nowrap;">{{ ex.duration_min }} min</strong>
+          </div>
+          <div class="flex-wrap mb-2">
+            <span class="badge badge-slate">{{ ex.location }}</span>
+            <span class="badge badge-slate">{{ ex.equipment_required|join(', ') }}</span>
+            {% if ex.is_low_impact %}<span class="badge badge-green">Low Impact</span>{% endif %}
+          </div>
+          <p class="text-muted" style="font-size:0.82rem; flex:1; margin-bottom:0.8rem;">
+            <strong>Targets:</strong> {{ ex.target_muscles }}
+          </p>
+          <div class="flex-between no-print" style="padding-top:0.75rem; border-top:1px solid var(--border); gap:0.45rem;">
+            <button type="button" class="btn btn-primary btn-sm" data-ai-analyze="{{ ex.id }}" data-ex-name="{{ ex.name }}">✦ Analyze AI</button>
+            <button type="button" class="btn btn-outline btn-sm" data-open-exercise='{{ ex|tojson }}'>Details</button>
+          </div>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+
+    <div id="exerciseEmpty" class="card mt-3" style="display:none; text-align:center; padding:2.5rem;">
+      <h3>No matching exercises</h3>
+      <p class="text-muted mb-0">Try broadening your search text or clearing difficulty/location filters.</p>
+    </div>
+  </div>
+</section>
+
+<!-- Exercise Detail Modal -->
+<div class="modal-backdrop" id="exerciseModal" role="dialog" aria-modal="true" aria-labelledby="exModalTitle">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <h3 id="exModalTitle" style="margin:0;">Exercise Details</h3>
+      <button type="button" class="modal-close" data-close-modal="exerciseModal" aria-label="Close">&times;</button>
+    </div>
+    <div class="modal-body" id="exModalBody"></div>
+  </div>
+</div>
+
+<!-- AI Compatibility Analysis Modal -->
+<div class="modal-backdrop" id="aiModal" role="dialog" aria-modal="true" aria-labelledby="aiModalTitle">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <h3 id="aiModalTitle" style="margin:0;">AI Compatibility Analysis</h3>
+      <button type="button" class="modal-close" data-close-modal="aiModal" aria-label="Close">&times;</button>
+    </div>
+    <div class="modal-body" id="aiModalBody"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/exercises.js') }}"></script>
+{% endblock %}

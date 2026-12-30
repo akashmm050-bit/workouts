@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% block title %}Workout Progress — FitRule AI{% endblock %}
+
+{% block content %}
+<section class="page-banner">
+  <div class="container flex-between">
+    <div>
+      <span class="badge badge-rule mb-1">CONSISTENCY &amp; ANALYTICS</span>
+      <h1>Workout Progress Tracker</h1>
+      <p>Log daily workouts, review completed sessions, and track streaks, active minutes, and calorie totals.</p>
+    </div>
+    <div class="export-group no-print">
+      <a href="{{ url_for('api.export_progress', fmt='pdf') }}" class="btn btn-primary btn-sm">↓ Progress PDF</a>
+      <a href="{{ url_for('api.export_progress', fmt='csv') }}" class="btn btn-ghost-light btn-sm">↓ Progress CSV</a>
+      <button type="button" class="btn btn-ghost-light btn-sm" onclick="window.print()">Print PDF</button>
+    </div>
+  </div>
+</section>
+
+<section class="section-sm">
+  <div class="container">
+    <div class="grid-4 mb-3">
+      <div class="kpi-card">
+        <div>
+          <div class="kpi-label">Total Sessions</div>
+          <div class="kpi-value">{{ stats.total_workouts }}</div>
+          <div class="kpi-sub">Logged workouts</div>
+        </div>
+        <div class="kpi-icon">✓</div>
+      </div>
+      <div class="kpi-card">
+        <div>
+          <div class="kpi-label">Total Minutes</div>
+          <div class="kpi-value">{{ stats.total_minutes }}</div>
+          <div class="kpi-sub">Active training</div>
+        </div>
+        <div class="kpi-icon">⏱</div>
+      </div>
+      <div class="kpi-card">
+        <div>
+          <div class="kpi-label">Total Calories</div>
+          <div class="kpi-value">{{ stats.total_calories }}</div>
+          <div class="kpi-sub">Estimated kcal</div>
+        </div>
+        <div class="kpi-icon">🔥</div>
+      </div>
+      <div class="kpi-card">
+        <div>
+          <div class="kpi-label">Streak</div>
+          <div class="kpi-value">{{ stats.streak_days }}d</div>
+          <div class="kpi-sub">Adherence {{ stats.weekly_adherence_pct }}%</div>
+        </div>
+        <div class="kpi-icon">⚡</div>
+      </div>
+    </div>
+
+    <div class="grid-3 mb-3" style="align-items:start;">
+      <!-- Log New Session Form -->
+      <div class="card">
+        <h3 class="mb-2">Log a Workout</h3>
+        <form id="progressForm" style="display:flex; flex-direction:column; gap:0.85rem;">
+          <div class="form-group">
+            <label class="form-label" for="logExercisePreset">Quick Fill from Library</label>
+            <select class="form-control" id="logExercisePreset">
+              <option value="">— Select an exercise (optional) —</option>
+              {% for ex in exercises %}
+              <option value="{{ ex.name }}"
+                data-cat="{{ ex.category }}"
+                data-dur="{{ ex.duration_min }}"
+                data-cal="{{ ex.calories_per_session }}"
+                data-diff="{{ ex.difficulty }}">{{ ex.name }} ({{ ex.category }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="exercise_name">Session / Exercise Name *</label>
+            <input class="form-control" type="text" id="exercise_name" name="exercise_name" placeholder="e.g. Brisk Walking" required>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="category">Category</label>
+              <select class="form-control" id="category" name="category">
+                {% for cat in categories %}
+                <option value="{{ cat }}">{{ cat }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="workout_date">Date</label>
+              <input class="form-control" type="date" id="workout_date" name="workout_date" value="{{ today_iso }}" required>
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="duration_min">Duration (min)</label>
+              <input class="form-control" type="number" id="duration_min" name="duration_min" min="1" max="240" value="20" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="calories_burned">Calories (kcal)</label>
+              <input class="form-control" type="number" id="calories_burned" name="calories_burned" min="0" max="3000" value="120" required>
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="difficulty_completed">Difficulty</label>
+              <select class="form-control" id="difficulty_completed" name="difficulty_completed">
+                <option>Beginner</option>
+                <option>Intermediate</option>
+                <option>Advanced</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="status">Status</label>
+              <select class="form-control" id="status" name="status">
+                <option value="Completed">Completed</option>
+                <option value="Partial">Partial</option>
+                <option value="Skipped">Skipped</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="notes">Notes (optional)</label>
+            <textarea class="form-control" id="notes" name="notes" rows="2" placeholder="How did it feel?"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%;">Save Workout Log +</button>
+        </form>
+      </div>
+
+      <!-- History Table -->
+      <div class="card" style="grid-column: span 2; padding:0; overflow:hidden;">
+        <div class="flex-between" style="padding:1.25rem 1.5rem; border-bottom:1px solid var(--border);">
+          <h3 class="mb-0">Logged Workout History</h3>
+          <select class="form-control" id="progressCategoryFilter" style="width:auto; padding:0.4rem 0.7rem; font-size:0.82rem;">
+            <option value="All">All Categories</option>
+            {% for cat in categories %}
+            <option value="{{ cat }}">{{ cat }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% if stats.logs %}
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Workout</th>
+                <th>Category</th>
+                <th>Time</th>
+                <th>kcal</th>
+                <th>Status</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for log in stats.logs %}
+              <tr data-log-row data-category="{{ log.category }}">
+                <td style="white-space:nowrap;">{{ log.workout_date }}<br><span class="text-muted" style="font-size:0.75rem;">{{ log.day_of_week }}</span></td>
+                <td><strong>{{ log.exercise_name }}</strong>{% if log.notes %}<br><span class="text-muted" style="font-size:0.76rem;">{{ log.notes }}</span>{% endif %}</td>
+                <td><span class="badge badge-slate">{{ log.category }}</span></td>
+                <td>{{ log.duration_min }}m</td>
+                <td>{{ log.calories_burned }}</td>
+                <td><span class="badge {% if log.status == 'Completed' %}badge-green{% elif log.status == 'Partial' %}badge-amber{% else %}badge-slate{% endif %}">{{ log.status }}</span></td>
+                <td><button type="button" class="btn btn-danger-outline btn-sm" data-delete-log="{{ log.id }}" title="Delete log">×</button></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+          <div style="padding:2.5rem; text-align:center;" class="text-muted">No workouts logged yet. Use the form on the left to record your first session!</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

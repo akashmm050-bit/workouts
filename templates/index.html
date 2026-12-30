@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% block title %}FitRule AI — Workout Recommender Using Production Rules{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="container hero-inner">
+    <div>
+      <div class="hero-pill">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+        AI Expert System · Explainable IF–THEN Rules
+      </div>
+      <h1>Workout Recommender Using <span>Production Rules</span></h1>
+      <p class="hero-lead">
+        Stop guessing what to train. FitRule AI evaluates your age, BMI, goals, experience, equipment, time budget, and physical limitations through a transparent forward-chaining rule engine with priority-based conflict resolution.
+      </p>
+      <div class="flex-wrap" style="gap:0.85rem;">
+        {% if current_user %}
+          <a href="{{ url_for('page.recommendations') }}" class="btn btn-primary btn-lg">View My Workout Plan →</a>
+          <a href="{{ url_for('page.dashboard') }}" class="btn btn-ghost-light btn-lg">Open Dashboard</a>
+        {% else %}
+          <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-lg">Build My Free Plan →</a>
+          <a href="{{ url_for('page.rules') }}" class="btn btn-ghost-light btn-lg">Try Live Rule Simulator</a>
+        {% endif %}
+      </div>
+      <div class="hero-stats">
+        <div class="hero-stat">
+          <strong>{{ rule_count }}</strong>
+          <span>Active Production Rules</span>
+        </div>
+        <div class="hero-stat">
+          <strong>{{ exercise_count }}</strong>
+          <span>Curated Exercises</span>
+        </div>
+        <div class="hero-stat">
+          <strong>6</strong>
+          <span>Training Categories</span>
+        </div>
+        <div class="hero-stat">
+          <strong>100%</strong>
+          <span>Explainable Decisions</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="hero-rule-card" aria-label="Sample IF-THEN Inference Trace">
+      <div class="flex-between mb-2">
+        <span class="badge badge-rule">LIVE REASONING PREVIEW</span>
+        <span style="font-size:0.75rem; color:rgba(255,255,255,0.68);">Priority Conflict Resolution</span>
+      </div>
+      <div class="rule-code-line">
+        <span class="badge badge-slate" style="margin-bottom:0.35rem;">R01 · Priority 82</span><br>
+        <span class="kw-if">IF</span> goal <span class="kw-op">=</span> "Weight Loss" <span class="kw-op">AND</span> exp <span class="kw-op">=</span> "Beginner"<br>
+        <span class="kw-then">THEN</span> walking, jogging, jumping jacks, cardio
+      </div>
+      <div class="rule-code-line" style="border-color: rgba(239, 68, 68, 0.35);">
+        <span class="badge badge-red" style="margin-bottom:0.35rem;">R20 · Priority 98 (Safety Override)</span><br>
+        <span class="kw-if">IF</span> limitations <span class="kw-op">CONTAINS</span> "Knee Pain"<br>
+        <span class="kw-then">THEN</span> remove jumping jacks &amp; jogging → swap low-impact
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:1rem; padding-top:0.85rem; border-top:1px solid rgba(255,255,255,0.12); font-size:0.82rem; color:var(--green-300); font-weight:700;">
+        <span>✓ Conflict resolved: R20 (P=98) &gt; R01 (P=82)</span>
+        <a href="{{ url_for('page.rules') }}" style="color:#fff; text-decoration:underline;">Inspect all {{ rule_count }} →</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <span class="section-eyebrow">How the Expert System Works</span>
+        <h2 class="section-title">True Rule-Based Inference, Not Static Lists</h2>
+        <p class="section-subtitle">Every recommendation passes through a deterministic 4-stage AI pipeline backed by SQLite.</p>
+      </div>
+      <a href="{{ url_for('page.docs') }}" class="btn btn-outline">Read Architecture Docs</a>
+    </div>
+
+    <div class="pipeline-grid">
+      <div class="pipeline-step">
+        <div class="step-num">01</div>
+        <h3>Working Memory</h3>
+        <p class="text-muted" style="font-size:0.88rem; margin:0;">
+          Captures 11 user attributes and derives BMI, BMI category, age group, BMR estimate, time tier, and equipment flags.
+        </p>
+      </div>
+      <div class="pipeline-step">
+        <div class="step-num">02</div>
+        <h3>AST Rule Matching</h3>
+        <p class="text-muted" style="font-size:0.88rem; margin:0;">
+          Evaluates all {{ rule_count }} structured IF–THEN rules from <code>Production_Rules</code> supporting AND, OR, NOT, and numeric comparisons.
+        </p>
+      </div>
+      <div class="pipeline-step">
+        <div class="step-num">03</div>
+        <h3>Conflict Resolution</h3>
+        <p class="text-muted" style="font-size:0.88rem; margin:0;">
+          Sorts matching rules by salience <code>(priority, specificity)</code> so safety rules (P=92–98) cleanly override conflicting workouts.
+        </p>
+      </div>
+      <div class="pipeline-step">
+        <div class="step-num">04</div>
+        <h3>Explain &amp; Schedule</h3>
+        <p class="text-muted" style="font-size:0.88rem; margin:0;">
+          Outputs daily exercises with rule attributions, a balanced 7-day calendar, regeneration variety, and safe fallback (<code>R99</code>).
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" style="background: var(--white); border-top:1px solid var(--border); border-bottom:1px solid var(--border);">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <span class="section-eyebrow">6 Core Categories</span>
+        <h2 class="section-title">Explore Curated Workout Disciplines</h2>
+        <p class="section-subtitle">Browse step-by-step instructions, target muscles, equipment tags, and safety contraindications.</p>
+      </div>
+      <a href="{{ url_for('page.exercises') }}" class="btn btn-navy">Browse All {{ exercise_count }} Exercises</a>
+    </div>
+
+    <div class="grid-3">
+      {% for cat in categories %}
+      <a href="{{ url_for('page.exercises', category=cat.name) }}" class="cat-card">
+        <div class="cat-card-media">
+          <img src="{{ cat.image }}" alt="{{ cat.name }} workout" loading="lazy">
+          <span class="badge badge-green exercise-media-tag">{{ cat.name }}</span>
+        </div>
+        <div class="cat-card-body">
+          <h3>{{ cat.name }}</h3>
+          <p class="text-muted" style="font-size:0.88rem; flex:1;">{{ cat.desc }}</p>
+          <span class="text-green" style="font-size:0.85rem; font-weight:700;">Explore exercises →</span>
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <span class="section-eyebrow">Knowledge Base Preview</span>
+        <h2 class="section-title">Sample IF–THEN Production Rules</h2>
+        <p class="section-subtitle">Transparent rule logic stored in the database and evaluated dynamically at request time.</p>
+      </div>
+      <a href="{{ url_for('page.rules') }}" class="btn btn-outline">Open Interactive Simulator</a>
+    </div>
+
+    <div class="card" style="padding:0; overflow:hidden;">
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Rule</th>
+              <th>Name</th>
+              <th>Priority</th>
+              <th>IF Condition</th>
+              <th>THEN Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in sample_rules %}
+            <tr>
+              <td><span class="badge badge-rule">{{ r.rule_code }}</span></td>
+              <td><strong>{{ r.name }}</strong><br><span class="badge {% if r.rule_type == 'SAFETY' %}badge-red{% elif r.rule_type == 'CONSTRAINT' %}badge-amber{% else %}badge-green{% endif %} mt-1">{{ r.rule_type }}</span></td>
+              <td><strong>{{ r.priority }}</strong></td>
+              <td><code style="font-size:0.8rem;">{{ r.condition_text }}</code></td>
+              <td style="font-size:0.84rem; color:var(--text-700);">{{ r.action_text }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card-dark mt-3 flex-between" style="padding:2rem 2.2rem;">
+      <div>
+        <span class="badge badge-green mb-2">Ready to try?</span>
+        <h2>Personalize your daily &amp; weekly plan in under 60 seconds.</h2>
+        <p style="margin:0;">Demo account available on login: <code style="color:var(--green-300);">demo@fitrule.ai</code> / <code style="color:var(--green-300);">DemoPass123!</code></p>
+      </div>
+      <div class="flex-wrap">
+        <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-lg">Create Free Account</a>
+        <a href="{{ url_for('auth.login') }}" class="btn btn-ghost-light btn-lg">Log In</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

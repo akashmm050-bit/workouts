@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+{% block title %}Rule Engine &amp; Live Simulator — FitRule AI{% endblock %}
+
+{% block content %}
+<section class="page-banner">
+  <div class="container flex-between">
+    <div>
+      <span class="badge badge-rule mb-1">TRANSPARENT KNOWLEDGE BASE · AUTO AI PLANNER</span>
+      <h1>Production Rule Engine &amp; Live Simulator</h1>
+      <p>Fill your details below to automatically analyze with AI, build a full daily &amp; weekly workout plan, and download PDF/CSV reports.</p>
+    </div>
+    <div class="export-group no-print">
+      <a href="{{ url_for('api.export_rules', fmt='pdf') }}" class="btn btn-primary btn-sm">↓ Rules PDF</a>
+      <a href="{{ url_for('api.export_rules', fmt='csv') }}" class="btn btn-ghost-light btn-sm">↓ Rules CSV</a>
+      <button type="button" class="btn btn-ghost-light btn-sm" onclick="window.print()">Print</button>
+    </div>
+  </div>
+</section>
+
+<section class="section-sm">
+  <div class="container">
+    <!-- Live Interactive AI Simulator -->
+    <div class="card mb-3" style="border: 1.5px solid var(--green-500);">
+      <div class="section-header mb-2">
+        <div>
+          <span class="section-eyebrow">✦ AI Analysis + Auto Workout Plan Builder</span>
+          <h2 class="section-title" style="font-size:1.55rem;">Live What-If Rule Simulator</h2>
+          <p class="section-subtitle">Change any field — AI automatically analyzes your body, fires matching IF–THEN rules, resolves conflicts, and generates a workout plan.</p>
+        </div>
+        <div class="flex-wrap no-print">
+          <button type="button" class="btn btn-outline btn-sm" data-sim-preset="knee">Preset: Knee Pain</button>
+          <button type="button" class="btn btn-outline btn-sm" data-sim-preset="express">Preset: 18-Min Express</button>
+          <button type="button" class="btn btn-outline btn-sm" data-sim-preset="advanced">Preset: Advanced Endurance</button>
+          <button type="button" class="btn btn-outline btn-sm" data-sim-preset="fallback">Preset: Fallback R99</button>
+        </div>
+      </div>
+
+      <div class="grid-2" style="align-items:start; gap:1.5rem;">
+        <form id="simForm" style="display:flex; flex-direction:column; gap:0.9rem;">
+          <div class="form-grid-3">
+            <div class="form-group">
+              <label class="form-label" for="sim_age">Age</label>
+              <input class="form-control" type="number" id="sim_age" name="sim_age" min="13" max="100" value="{{ profile.age if profile else 28 }}">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="sim_weight">Weight (kg)</label>
+              <input class="form-control" type="number" id="sim_weight" name="sim_weight" min="25" max="300" step="0.5" value="{{ profile.weight_kg if profile else 76 }}">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="sim_height">Height (cm)</label>
+              <input class="form-control" type="number" id="sim_height" name="sim_height" min="100" max="250" value="{{ profile.height_cm if profile else 173 }}">
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="sim_goal">Fitness Goal</label>
+              <select class="form-control" id="sim_goal" name="sim_goal">
+                {% for opt in goal_options %}
+                <option value="{{ opt }}" {% if profile and profile.fitness_goal == opt %}selected{% endif %}>{{ opt }}</option>
+                {% endfor %}
+                <option value="Posture Rehabilitation">Posture Rehabilitation (Fallback R99)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="sim_exp">Experience</label>
+              <select class="form-control" id="sim_exp" name="sim_exp">
+                {% for opt in experience_options %}
+                <option value="{{ opt }}" {% if profile and profile.experience_level == opt %}selected{% endif %}>{{ opt }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="sim_time">Available Time (min)</label>
+              <input class="form-control" type="number" id="sim_time" name="sim_time" min="10" max="180" value="{{ profile.available_time_min if profile else 30 }}">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="sim_loc">Location</label>
+              <select class="form-control" id="sim_loc" name="sim_loc">
+                {% for opt in location_options %}
+                <option value="{{ opt }}" {% if profile and profile.workout_location == opt %}selected{% endif %}>{{ opt }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="sim_focus">Target Body Focus</label>
+              <select class="form-control" id="sim_focus" name="sim_focus">
+                {% for opt in body_focus_options %}
+                <option value="{{ opt }}">{{ opt }}{% if opt == 'Auto' %} (AI Picks Best){% endif %}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="sim_days">Days / Week</label>
+              <select class="form-control" id="sim_days" name="sim_days">
+                {% for d in [2,3,4,5,6,7] %}
+                <option value="{{ d }}" {% if (profile and profile.days_per_week == d) or (not profile and d == 4) %}selected{% endif %}>{{ d }} days / week</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Equipment</label>
+            <div class="chip-group">
+              {% for opt in equipment_options %}
+              <label class="chip-option" style="font-size:0.78rem; padding:0.32rem 0.68rem;">
+                <input type="checkbox" name="sim_eq" value="{{ opt }}"> {{ opt }}
+              </label>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Limitations (Trigger High-Priority Safety Rules)</label>
+            <div class="chip-group">
+              {% for opt in limitation_options if opt != 'None' %}
+              <label class="chip-option chip-danger" style="font-size:0.78rem; padding:0.32rem 0.68rem;">
+                <input type="checkbox" name="sim_lim" value="{{ opt }}"> {{ opt }}
+              </label>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Preferences</label>
+            <div class="chip-group">
+              {% for opt in preference_options %}
+              <label class="chip-option" style="font-size:0.78rem; padding:0.32rem 0.68rem;">
+                <input type="checkbox" name="sim_pref" value="{{ opt }}"> {{ opt }}
+              </label>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div class="flex-between" style="padding:0.45rem 0.7rem; background:var(--green-50); border:1px solid var(--green-100); border-radius:10px; font-size:0.84rem;">
+            <label style="display:inline-flex; align-items:center; gap:0.5rem; font-weight:700; color:var(--green-700); cursor:pointer;">
+              <input type="checkbox" id="autoAnalyzeToggle" checked>
+              Auto-analyze with AI &amp; rebuild workout plan on every change
+            </label>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-lg" id="simRunBtn">✦ Analyze with AI &amp; Auto-Build Workout Plan →</button>
+        </form>
+
+        <div id="simOutput" data-is-auth="{{ 'true' if current_user else 'false' }}" style="background:var(--bg); border:1px solid var(--border); border-radius:16px; padding:1.25rem; min-height:420px;">
+          <div style="text-align:center; padding:4rem 1rem;" class="text-muted">
+            <div style="font-size:2rem; margin-bottom:0.5rem;">✦</div>
+            <h4 style="color:var(--navy-900);">AI Engine Ready</h4>
+            <p style="font-size:0.88rem; margin:0;">Fill or edit any field on the left — FitRule AI automatically analyzes your body, matches rules, and builds your workout plan.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Complete Knowledge Base Explorer -->
+    <div class="section-header mb-2">
+      <div>
+        <h2 class="section-title" style="font-size:1.55rem;">Complete Knowledge Base ({{ rules|length }} Production Rules)</h2>
+        <p class="section-subtitle">Ordered by <code>priority DESC, specificity DESC</code> — Safety rules (92–98) override Goal rules (78–88), Modifiers/Constraints (62–77), and Fallback (10).</p>
+      </div>
+      <div class="export-group no-print">
+        <a href="{{ url_for('api.export_rules', fmt='pdf') }}" class="btn btn-outline btn-sm">↓ Download Rules PDF</a>
+        <a href="{{ url_for('api.export_rules', fmt='csv') }}" class="btn btn-outline btn-sm">↓ Download Rules CSV</a>
+      </div>
+    </div>
+
+    <div class="filter-bar">
+      <div class="flex-wrap">
+        <select class="form-control" id="ruleCatFilter" style="width:auto; padding:0.45rem 0.75rem; font-size:0.84rem;">
+          <option value="All">All Categories</option>
+          {% for cat in rule_categories %}
+          <option value="{{ cat }}">{{ cat }}</option>
+          {% endfor %}
+        </select>
+        <select class="form-control" id="ruleTypeFilter" style="width:auto; padding:0.45rem 0.75rem; font-size:0.84rem;">
+          <option value="All">All Rule Types</option>
+          <option value="SAFETY">SAFETY</option>
+          <option value="RECOMMEND">RECOMMEND</option>
+          <option value="CONSTRAINT">CONSTRAINT</option>
+          <option value="MODIFY">MODIFY</option>
+          <option value="FALLBACK">FALLBACK</option>
+        </select>
+      </div>
+      <input type="search" class="form-control" id="ruleSearch" placeholder="Search rules (e.g. Knee, BMI, Walking)…" style="width:280px; padding:0.45rem 0.8rem; font-size:0.84rem;">
+    </div>
+
+    <div>
+      {% for r in rules %}
+      <div class="rule-item type-{{ r.rule_type }}" data-rule-card data-category="{{ r.category }}" data-type="{{ r.rule_type }}">
+        <div class="flex-between">
+          <div class="flex-wrap">
+            <span class="badge badge-rule">{{ r.rule_code }}</span>
+            <strong style="font-size:1rem;">{{ r.name }}</strong>
+            <span class="badge badge-slate">{{ r.category }}</span>
+          </div>
+          <div class="flex-wrap">
+            <span class="badge badge-navy">Priority {{ r.priority }}</span>
+            <span class="badge badge-slate">Specificity {{ r.specificity }}</span>
+            <span class="badge {% if r.rule_type == 'SAFETY' %}badge-red{% elif r.rule_type == 'CONSTRAINT' %}badge-amber{% elif r.rule_type == 'MODIFY' %}badge-sky{% elif r.rule_type == 'FALLBACK' %}badge-slate{% else %}badge-green{% endif %}">{{ r.rule_type }}</span>
+          </div>
+        </div>
+        <div class="rule-expression">
+          <div><strong style="color:var(--sky-700);">IF</strong> {{ r.condition_text | replace('IF ', '') }}</div>
+          <div><strong style="color:var(--green-700);">THEN</strong> {{ r.action_text | replace('THEN ', '') }}</div>
+        </div>
+        <p class="text-muted mb-0" style="font-size:0.85rem;"><strong>Rationale:</strong> {{ r.explanation }}</p>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/rules.js') }}"></script>
+{% endblock %}

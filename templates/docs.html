@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+{% block title %}Project Documentation — FitRule AI{% endblock %}
+
+{% block content %}
+<section class="page-banner">
+  <div class="container flex-between">
+    <div>
+      <span class="badge badge-rule mb-1">TECHNICAL REPORT &amp; ARCHITECTURE</span>
+      <h1>Project Documentation</h1>
+      <p>Complete engineering overview of the Workout Recommender Using Production Rules expert system.</p>
+    </div>
+    <div class="export-group no-print">
+      <a href="{{ url_for('api.export_rules', fmt='pdf') }}" class="btn btn-primary btn-sm">↓ Rules PDF</a>
+      <a href="{{ url_for('api.export_rules', fmt='csv') }}" class="btn btn-ghost-light btn-sm">↓ Rules CSV</a>
+      <button type="button" class="btn btn-ghost-light btn-sm" onclick="window.print()">Print Report</button>
+    </div>
+  </div>
+</section>
+
+<section class="section-sm">
+  <div class="container docs-layout">
+    <aside class="docs-toc no-print">
+      <div style="font-size:0.76rem; font-weight:800; color:var(--text-500); text-transform:uppercase; margin-bottom:0.5rem;">Contents</div>
+      <a href="#intro">1. Introduction</a>
+      <a href="#problem">2. Problem Statement</a>
+      <a href="#objectives">3. Objectives</a>
+      <a href="#comparison">4. Existing vs Proposed</a>
+      <a href="#architecture">5. System Architecture</a>
+      <a href="#flowchart">6. Rule Engine Flowchart</a>
+      <a href="#er">7. Database ER Diagram</a>
+      <a href="#rules">8. IF–THEN Rule Catalog</a>
+      <a href="#impl">9. Implementation Details</a>
+      <a href="#conclusion">10. Conclusion &amp; Future Work</a>
+    </aside>
+
+    <div>
+      <article class="docs-section" id="intro">
+        <h2>1. Project Introduction</h2>
+        <p><strong>FitRule AI — Workout Recommender Using Production Rules</strong> is an intelligent full-stack web application built around a classical Artificial Intelligence <em>Rule-Based Expert System</em>. It evaluates user demographics, biometrics (BMI), goals, experience, time constraints, equipment availability, location, and physical limitations to synthesize personalized, safe, and explainable workout plans.</p>
+        <p class="mb-0">Currently deployed with <strong>{{ counts.rules }} active production rules</strong>, <strong>{{ counts.exercises }} curated exercises</strong> across 6 training categories, and <strong>6 normalized SQLite tables</strong>.</p>
+      </article>
+
+      <article class="docs-section" id="problem">
+        <h2>2. Problem Statement</h2>
+        <p>Generic workout apps typically assign one-size-fits-all templates or rely on opaque black-box heuristics. Users with conflicting requirements—for example, a beginner wanting weight loss who also experiences knee pain, or a busy professional with only 18 minutes at home and zero equipment—frequently receive unsafe, impractical, or unexplained recommendations.</p>
+      </article>
+
+      <article class="docs-section" id="objectives">
+        <h2>3. Project Objectives</h2>
+        <ul style="padding-left:1.25rem; color:var(--text-700); display:flex; flex-direction:column; gap:0.4rem; margin:0;">
+          <li>Design a genuine, database-driven <strong>forward-chaining production rule engine</strong> with structured AST conditions.</li>
+          <li>Implement <strong>priority &amp; specificity conflict resolution</strong> so safety rules strictly override aggressive workout rules.</li>
+          <li>Provide full <strong>explainability</strong> by displaying matched rules, rationale, and conflict resolution logs for every plan.</li>
+          <li>Handle edge cases gracefully using a <strong>safe fallback rule (<code>R99</code>)</strong>.</li>
+          <li>Deliver a responsive dark-navy, white, and vibrant-green web application with authentication, scheduling, regeneration, and progress analytics.</li>
+        </ul>
+      </article>
+
+      <article class="docs-section" id="comparison">
+        <h2>4. Existing System vs Proposed System</h2>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th>Aspect</th><th>Existing Static Systems</th><th>Proposed FitRule AI</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Recommendation Logic</td><td>Hardcoded templates or opaque scores</td><td>Dynamic DB-stored IF–THEN AST production rules</td></tr>
+              <tr><td>Injury / Limitation Safety</td><td>Manual disclaimer only</td><td>High-priority safety rules (P=92–98) auto-override</td></tr>
+              <tr><td>Explainability</td><td>None ("Here is your plan")</td><td>Displays exact rule code, priority, IF–THEN &amp; conflict log</td></tr>
+              <tr><td>Edge-Case Handling</td><td>Empty or generic failure</td><td>Automatic fallback rule <code>R99</code> guarantees safe plan</td></tr>
+              <tr><td>Variety</td><td>Static repeated routine</td><td>Deterministic <code>variant_seed</code> regeneration</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="docs-section" id="architecture">
+        <h2>5. System Architecture</h2>
+        <div class="diagram-box">
+          <svg viewBox="0 0 780 185" width="100%" aria-label="Three-Tier System Architecture">
+            <rect x="10" y="30" width="165" height="120" rx="14" fill="#0b192c"/>
+            <text x="92" y="68" fill="#34d399" font-size="12" font-weight="700" text-anchor="middle">PRESENTATION TIER</text>
+            <text x="92" y="92" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">HTML / CSS / JS</text>
+            <text x="92" y="114" fill="#cbd5e1" font-size="10.5" text-anchor="middle">Dashboard · Simulator</text>
+            <text x="92" y="130" fill="#cbd5e1" font-size="10.5" text-anchor="middle">Calendar · Modals</text>
+
+            <line x1="175" y1="90" x2="215" y2="90" stroke="#10b981" stroke-width="3" marker-end="url(#arr)"/>
+
+            <rect x="218" y="30" width="165" height="120" rx="14" fill="#10233d"/>
+            <text x="300" y="68" fill="#34d399" font-size="12" font-weight="700" text-anchor="middle">APPLICATION TIER</text>
+            <text x="300" y="92" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">Python Flask API</text>
+            <text x="300" y="114" fill="#cbd5e1" font-size="10.5" text-anchor="middle">Auth · Validation</text>
+            <text x="300" y="130" fill="#cbd5e1" font-size="10.5" text-anchor="middle">Page &amp; REST Routes</text>
+
+            <line x1="383" y1="90" x2="423" y2="90" stroke="#10b981" stroke-width="3" marker-end="url(#arr)"/>
+
+            <rect x="426" y="30" width="165" height="120" rx="14" fill="#065f46"/>
+            <text x="508" y="68" fill="#d1fae5" font-size="12" font-weight="700" text-anchor="middle">AI EXPERT LAYER</text>
+            <text x="508" y="92" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">Inference Engine</text>
+            <text x="508" y="114" fill="#ecfdf5" font-size="10.5" text-anchor="middle">Working Memory · AST</text>
+            <text x="508" y="130" fill="#ecfdf5" font-size="10.5" text-anchor="middle">Conflict Resolution</text>
+
+            <line x1="591" y1="90" x2="626" y2="90" stroke="#10b981" stroke-width="3" marker-end="url(#arr)"/>
+
+            <rect x="629" y="30" width="140" height="120" rx="14" fill="#0b192c" stroke="#10b981" stroke-width="2"/>
+            <text x="699" y="68" fill="#34d399" font-size="12" font-weight="700" text-anchor="middle">DATA TIER</text>
+            <text x="699" y="92" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">SQLite DB</text>
+            <text x="699" y="114" fill="#cbd5e1" font-size="10.5" text-anchor="middle">6 Tables · FK On</text>
+            <text x="699" y="130" fill="#cbd5e1" font-size="10.5" text-anchor="middle">Rules &amp; Logs</text>
+
+            <defs>
+              <marker id="arr" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto">
+                <path d="M0,0 L0,6 L8,3 z" fill="#10b981"/>
+              </marker>
+            </defs>
+          </svg>
+        </div>
+      </article>
+
+      <article class="docs-section" id="flowchart">
+        <h2>6. Production Rule Engine Flowchart</h2>
+        <div class="diagram-box">
+          <svg viewBox="0 0 780 120" width="100%" aria-label="Rule Engine Flowchart">
+            <rect x="8" y="25" width="108" height="66" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="2"/>
+            <text x="62" y="54" font-size="11" font-weight="700" fill="#0b192c" text-anchor="middle">User Profile</text>
+            <text x="62" y="70" font-size="9.5" fill="#475569" text-anchor="middle">11 Attributes</text>
+            <line x1="116" y1="58" x2="140" y2="58" stroke="#0b192c" stroke-width="2" marker-end="url(#farr)"/>
+
+            <rect x="142" y="25" width="112" height="66" rx="10" fill="#f0f9ff" stroke="#0ea5e9" stroke-width="2"/>
+            <text x="198" y="54" font-size="11" font-weight="700" fill="#0b192c" text-anchor="middle">Derive Facts</text>
+            <text x="198" y="70" font-size="9.5" fill="#475569" text-anchor="middle">BMI · Age · Tier</text>
+            <line x1="254" y1="58" x2="278" y2="58" stroke="#0b192c" stroke-width="2" marker-end="url(#farr)"/>
+
+            <rect x="280" y="25" width="112" height="66" rx="10" fill="#0b192c"/>
+            <text x="336" y="54" font-size="11" font-weight="700" fill="#34d399" text-anchor="middle">Match Rules</text>
+            <text x="336" y="70" font-size="9.5" fill="#e2e8f0" text-anchor="middle">AST Eval (all/any)</text>
+            <line x1="392" y1="58" x2="416" y2="58" stroke="#0b192c" stroke-width="2" marker-end="url(#farr)"/>
+
+            <rect x="418" y="25" width="116" height="66" rx="10" fill="#fffbeb" stroke="#f59e0b" stroke-width="2"/>
+            <text x="476" y="54" font-size="11" font-weight="700" fill="#0b192c" text-anchor="middle">Resolve Conflicts</text>
+            <text x="476" y="70" font-size="9.5" fill="#475569" text-anchor="middle">Priority &amp; Spec.</text>
+            <line x1="534" y1="58" x2="558" y2="58" stroke="#0b192c" stroke-width="2" marker-end="url(#farr)"/>
+
+            <rect x="560" y="25" width="102" height="66" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="2"/>
+            <text x="611" y="54" font-size="11" font-weight="700" fill="#0b192c" text-anchor="middle">Filter &amp; Scale</text>
+            <text x="611" y="70" font-size="9.5" fill="#475569" text-anchor="middle">Safe · Time Fit</text>
+            <line x1="662" y1="58" x2="684" y2="58" stroke="#0b192c" stroke-width="2" marker-end="url(#farr)"/>
+
+            <rect x="686" y="25" width="86" height="66" rx="10" fill="#10b981"/>
+            <text x="729" y="54" font-size="11" font-weight="800" fill="#071220" text-anchor="middle">Plan &amp;</text>
+            <text x="729" y="70" font-size="10.5" font-weight="700" fill="#071220" text-anchor="middle">Explain</text>
+
+            <defs>
+              <marker id="farr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+                <path d="M0,0 L0,6 L7,3 z" fill="#0b192c"/>
+              </marker>
+            </defs>
+          </svg>
+        </div>
+      </article>
+
+      <article class="docs-section" id="er">
+        <h2>7. Database Schema (6 Required Tables)</h2>
+        <p>Implemented in <code>database/schema.sql</code> with strict <code>CHECK</code> constraints, foreign keys (<code>PRAGMA foreign_keys = ON</code>), and indexes:</p>
+        <div class="grid-3">
+          <div class="card" style="padding:1rem;"><strong>Users</strong><br><span class="text-muted" style="font-size:0.8rem;">id, full_name, email, password_hash, role, created_at</span></div>
+          <div class="card" style="padding:1rem;"><strong>Fitness_Profile</strong><br><span class="text-muted" style="font-size:0.8rem;">user_id (FK), age, gender, weight_kg, height_cm, bmi, goal, experience, time, location, equipment_json, limitations_json</span></div>
+          <div class="card" style="padding:1rem;"><strong>Workout_Exercises</strong><br><span class="text-muted" style="font-size:0.8rem;">id, name, category, difficulty, duration_min, sets_reps, calories, equipment_json, location, instructions_json, contraindications_json</span></div>
+          <div class="card" style="padding:1rem;"><strong>Production_Rules</strong><br><span class="text-muted" style="font-size:0.8rem;">rule_code, name, category, priority, specificity, rule_type, condition_json, action_json, explanation</span></div>
+          <div class="card" style="padding:1rem;"><strong>Workout_Recommendations</strong><br><span class="text-muted" style="font-size:0.8rem;">user_id (FK), session_id, variant_seed, matched_rules_json, conflict_resolution_json, exercises_json, weekly_schedule_json</span></div>
+          <div class="card" style="padding:1rem;"><strong>Workout_Progress</strong><br><span class="text-muted" style="font-size:0.8rem;">user_id (FK), recommendation_id (FK), exercise_id (FK), workout_date, duration_min, calories_burned, status</span></div>
+        </div>
+      </article>
+
+      <article class="docs-section" id="rules">
+        <h2>8. Active IF–THEN Production Rules ({{ rules|length }} Total)</h2>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th>Code</th><th>Type / P</th><th>IF Condition</th><th>THEN Action</th></tr>
+            </thead>
+            <tbody>
+              {% for r in rules %}
+              <tr>
+                <td><span class="badge badge-rule">{{ r.rule_code }}</span></td>
+                <td><strong>{{ r.rule_type }}</strong><br>P={{ r.priority }}, S={{ r.specificity }}</td>
+                <td><code style="font-size:0.77rem;">{{ r.condition_text }}</code></td>
+                <td style="font-size:0.81rem;">{{ r.action_text }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="docs-section" id="impl">
+        <h2>9. Implementation Details</h2>
+        <p>Full markdown documentation, Use Case diagram, Mermaid ER diagram, and complete sample test outputs are stored in <code>docs/PROJECT_DOCUMENTATION.md</code> and <code>docs/TEST_CASES_AND_OUTPUTS.md</code>. Automated verification tests reside in <code>tests/test_rule_engine.py</code> and <code>tests/test_app.py</code>.</p>
+      </article>
+
+      <article class="docs-section" id="conclusion">
+        <h2>10. Conclusion &amp; Future Enhancements</h2>
+        <p>FitRule AI demonstrates how a classical IF–THEN expert system remains extraordinarily powerful for health-adjacent recommendations where <strong>safety, determinism, and explainability</strong> matter most. Future enhancements include wearable heart-rate integration, adaptive progressive-overload rules derived from <code>Workout_Progress</code> history, multi-language support, and an admin rule-authoring studio.</p>
+      </article>
+    </div>
+  </div>
+</section>
+{% endblock %}

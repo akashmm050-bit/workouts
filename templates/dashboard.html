@@ -1,0 +1,250 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — FitRule AI{% endblock %}
+
+{% block content %}
+<section class="page-banner">
+  <div class="container flex-between">
+    <div>
+      <span class="badge badge-rule mb-1">PERSONAL FITNESS DASHBOARD</span>
+      <h1>Welcome back, {{ current_user.full_name.split()[0] }}</h1>
+      <p>
+        {% if profile %}
+          Goal: <strong style="color:#fff;">{{ profile.fitness_goal }}</strong> · {{ profile.experience_level }} · {{ profile.workout_location }} · {{ profile.available_time_min }} min/session
+        {% else %}
+          Complete your fitness profile to unlock tailored IF–THEN workout recommendations.
+        {% endif %}
+      </p>
+    </div>
+    <div class="export-group no-print">
+      <a href="{{ url_for('api.export_full_report') }}" class="btn btn-ghost-light btn-sm">↓ Full Report PDF</a>
+      {% if latest_rec %}
+        <a href="{{ url_for('api.export_plan', fmt='csv') }}" class="btn btn-ghost-light btn-sm">↓ Plan CSV</a>
+        <a href="{{ url_for('page.recommendations') }}" class="btn btn-primary btn-sm">View My Workout Plan →</a>
+      {% else %}
+        <a href="{{ url_for('page.profile') }}" class="btn btn-primary btn-sm">Generate First Plan →</a>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<section class="section-sm">
+  <div class="container">
+    {% if not profile %}
+    <div class="alert alert-info mb-3">
+      <div>
+        <strong>Action Required:</strong> Tell us your age, height, weight, fitness goal, and equipment so the production rule engine can build your personalized workout plan.
+      </div>
+      <a href="{{ url_for('page.profile') }}" class="btn btn-primary btn-sm">Complete Profile</a>
+    </div>
+    {% endif %}
+
+    <!-- KPI Row -->
+    <div class="grid-4 mb-3">
+      <div class="kpi-card">
+        <div>
+          <div class="kpi-label">Completed Workouts</div>
+          <div class="kpi-value">{{ stats.total_workouts }}</div>
+          <div class="kpi-sub">{{ stats.weekly_sessions_done }} / {{ stats.weekly_goal }} this week</div>
+        </div>
+        <div class="kpi-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>
+        </div>
+      </div>
+
+      <div class="kpi-card">
+        <div>
+          <div class="kpi-label">Active Minutes</div>
+          <div class="kpi-value">{{ stats.total_minutes }}</div>
+          <div class="kpi-sub">Cumulative training time</div>
+        </div>
+        <div class="kpi-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        </div>
+      </div>
+
+      <div class="kpi-card">
+        <div>
+          <div class="kpi-label">Calories Burned</div>
+          <div class="kpi-value">{{ stats.total_calories }}</div>
+          <div class="kpi-sub">Estimated kcal total</div>
+        </div>
+        <div class="kpi-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2c.5 4 4 6 4 10a4 4 0 1 1-8 0c0-2 1-3.5 2-5-.5 2 1 3 1 3s1-4 1-8z"/></svg>
+        </div>
+      </div>
+
+      <div class="kpi-card">
+        <div>
+          <div class="kpi-label">Current Streak</div>
+          <div class="kpi-value">{{ stats.streak_days }} <span style="font-size:1rem; font-weight:700;">day{{ 's' if stats.streak_days != 1 else '' }}</span></div>
+          <div class="kpi-sub">{% if profile %}BMI {{ profile.bmi }} ({{ profile.bmi_category }}){% else %}No profile yet{% endif %}</div>
+        </div>
+        <div class="kpi-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Charts Grid -->
+    <div class="grid-3 mb-3">
+      <!-- Weekly Adherence Ring -->
+      <div class="card" style="display:flex; flex-direction:column; align-items:center; text-align:center;">
+        <h3 style="align-self:flex-start;">Weekly Goal Adherence</h3>
+        {% set circumference = 351.86 %}
+        {% set dash_offset = circumference - (circumference * stats.weekly_adherence_pct / 100.0) %}
+        <div class="ring-wrap mt-2 mb-2">
+          <svg width="148" height="148" viewBox="0 0 148 148">
+            <circle cx="74" cy="74" r="56" stroke="#e9eff5" stroke-width="14" fill="none"/>
+            <circle cx="74" cy="74" r="56" stroke="#10b981" stroke-width="14" fill="none"
+              stroke-linecap="round"
+              stroke-dasharray="{{ circumference }}"
+              stroke-dashoffset="{{ dash_offset }}"
+              transform="rotate(-90 74 74)"/>
+          </svg>
+          <div class="ring-center">
+            <strong>{{ stats.weekly_adherence_pct }}%</strong>
+            <span>{{ stats.weekly_sessions_done }} of {{ stats.weekly_goal }} days</span>
+          </div>
+        </div>
+        <p class="text-muted mb-0" style="font-size:0.84rem;">Target: {{ stats.weekly_goal }} active sessions per week.</p>
+      </div>
+
+      <!-- 7-Day Activity Bars -->
+      <div class="card" style="grid-column: span 2;">
+        <div class="flex-between">
+          <div>
+            <h3>This Week's Training Minutes</h3>
+            <p class="text-muted mb-0" style="font-size:0.84rem;">Monday–Sunday active duration trend</p>
+          </div>
+          <a href="{{ url_for('page.progress') }}" class="btn btn-outline btn-sm">Log Workout</a>
+        </div>
+        {% set ns = namespace(max_min=20) %}
+        {% for b in stats.weekly_bars %}
+          {% if b.minutes > ns.max_min %}{% set ns.max_min = b.minutes %}{% endif %}
+        {% endfor %}
+        <div class="bar-chart">
+          {% for b in stats.weekly_bars %}
+          {% set pct = (b.minutes / ns.max_min * 100) if ns.max_min > 0 else 0 %}
+          <div class="bar-col">
+            <span class="bar-val">{{ b.minutes if b.minutes > 0 else '' }}</span>
+            <div class="bar-track" title="{{ b.short_day }} ({{ b.date }}): {{ b.minutes }} min">
+              <div class="bar-fill {% if b.minutes == 0 %}muted{% endif %}" style="height: {{ pct if b.minutes > 0 else 6 }}%;"></div>
+            </div>
+            <span class="bar-day {% if b.is_today %}today{% endif %}">{{ b.short_day }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Today's Plan + Matched Rule Summary -->
+    <div class="grid-2 mb-3">
+      <div class="card-dark">
+        <div class="flex-between mb-2">
+          <span class="badge badge-green">TODAY · {{ today_name|upper }}</span>
+          {% if latest_rec %}<span style="font-size:0.8rem; color:rgba(255,255,255,0.7);">{{ latest_rec.matched_rules|length }} active rules</span>{% endif %}
+        </div>
+        {% if today_plan %}
+          <h3>{{ today_plan.focus }}</h3>
+          <p style="font-size:0.88rem;">{{ today_plan.duration_min }} min · ~{{ today_plan.calories }} kcal · {{ today_plan.difficulty }}</p>
+          <ul style="list-style:none; padding:0; margin:1rem 0 1.25rem; display:flex; flex-direction:column; gap:0.5rem;">
+            {% for ex in today_plan.exercises %}
+            <li style="background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.1); border-radius:10px; padding:0.55rem 0.85rem; display:flex; justify-content:space-between; font-size:0.86rem;">
+              <span><strong>{{ ex.name }}</strong> <span style="color:rgba(255,255,255,0.6);">· {{ ex.category }}</span></span>
+              <span style="color:var(--green-300); font-weight:700;">{{ ex.duration_min }} min</span>
+            </li>
+            {% endfor %}
+          </ul>
+          <div class="flex-wrap">
+            <button type="button" class="btn btn-primary btn-sm"
+              data-complete-day="{{ today_plan.day }}" data-date="{{ today_iso }}">Mark Today Completed ✓</button>
+            <a href="{{ url_for('page.schedule') }}" class="btn btn-ghost-light btn-sm">Open Full Schedule</a>
+          </div>
+        {% else %}
+          <h3>No Active Plan Yet</h3>
+          <p>Complete your fitness profile to let the IF–THEN rule engine generate today's recommended routine.</p>
+          <a href="{{ url_for('page.profile') }}" class="btn btn-primary btn-sm">Set Up Profile →</a>
+        {% endif %}
+      </div>
+
+      <div class="card">
+        <div class="flex-between mb-2">
+          <h3>Category Mix</h3>
+          <span class="badge badge-slate">All-time logs</span>
+        </div>
+        {% if stats.category_counts %}
+          <div style="display:flex; flex-direction:column; gap:0.8rem;">
+            {% for cat_name, cnt in stats.category_counts.items() %}
+            {% set pct = (cnt / stats.total_workouts * 100)|round|int if stats.total_workouts > 0 else 0 %}
+            <div>
+              <div class="flex-between" style="font-size:0.84rem; margin-bottom:0.28rem;">
+                <strong>{{ cat_name }}</strong>
+                <span class="text-muted">{{ cnt }} session{{ 's' if cnt != 1 else '' }} ({{ pct }}%)</span>
+              </div>
+              <div class="progress-bar-track">
+                <div class="progress-bar-fill" style="width: {{ pct }}%;"></div>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="text-muted">Log your first completed workout to visualize category balance.</p>
+        {% endif %}
+
+        {% if latest_rec %}
+        <div class="mt-3 pt-2" style="border-top:1px solid var(--border); padding-top:1rem;">
+          <div style="font-size:0.8rem; font-weight:700; color:var(--text-500); margin-bottom:0.45rem;">ACTIVE RULES ON CURRENT PLAN</div>
+          <div class="flex-wrap">
+            {% for r in latest_rec.matched_rules %}
+              <span class="badge badge-rule" title="{{ r.name }} (Priority {{ r.priority }})">{{ r.rule_code }} · P{{ r.priority }}</span>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Recent Activity -->
+    <div class="card" style="padding:0; overflow:hidden;">
+      <div class="flex-between" style="padding:1.25rem 1.5rem; border-bottom:1px solid var(--border);">
+        <h3 class="mb-0">Recent Workout Activity</h3>
+        <a href="{{ url_for('page.progress') }}" class="btn btn-outline btn-sm">View Full History</a>
+      </div>
+      {% if stats.recent_logs %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Exercise / Session</th>
+              <th>Category</th>
+              <th>Duration</th>
+              <th>Calories</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for log in stats.recent_logs %}
+            <tr>
+              <td style="white-space:nowrap;">{{ log.workout_date }}<br><span class="text-muted" style="font-size:0.78rem;">{{ log.day_of_week }}</span></td>
+              <td><strong>{{ log.exercise_name }}</strong>{% if log.notes %}<br><span class="text-muted" style="font-size:0.78rem;">{{ log.notes }}</span>{% endif %}</td>
+              <td><span class="badge badge-slate">{{ log.category }}</span></td>
+              <td>{{ log.duration_min }} min</td>
+              <td>{{ log.calories_burned }} kcal</td>
+              <td><span class="badge {% if log.status == 'Completed' %}badge-green{% elif log.status == 'Partial' %}badge-amber{% else %}badge-slate{% endif %}">{{ log.status }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        <div style="padding:2rem; text-align:center;" class="text-muted">No workout sessions logged yet. Visit <a href="{{ url_for('page.recommendations') }}" class="text-green">My Plan</a> to start!</div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}
