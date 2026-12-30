@@ -3,16 +3,16 @@
 from __future__ import annotations
 
 import functools
-import json
 import re
 import secrets
-import urllib.error
-import urllib.parse
-import urllib.request
 from typing import Any, Callable
 
+import requests
+from authlib.integrations.base_client.errors import OAuthError
+from authlib.integrations.flask_client import OAuth
 from flask import (
     Blueprint,
+    Flask,
     current_app,
     flash,
     g,
@@ -32,31 +32,34 @@ auth_bp = Blueprint("auth", __name__)
 EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
-GOOGLE_USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo"
+GOOGLE_API_BASE_URL = "https://openidconnect.googleapis.com/v1/"
+
+
+class GoogleAccountConflict(Exception):
+    """Raised when a verified Google email is already linked to another Google ID."""
+
+
+def init_google_oauth(app: Flask) -> None:
+    """Register an app-scoped Authlib client for Google's OAuth 2.0 endpoints."""
+    oauth = OAuth()
+    oauth.init_app(app)
+    oauth.register(
+        name="google",
+        client_id=app.config.get("GOOGLE_CLIENT_ID", ""),
+        client_secret=app.config.get("GOOGLE_CLIENT_SECRET", ""),
+        authorize_url=GOOGLE_AUTH_URL,
+        access_token_url=GOOGLE_TOKEN_URL,
+        api_base_url=GOOGLE_API_BASE_URL,
+        client_kwargs={"scope": "openid email profile"},
+    )
+    app.extensions["google_oauth"] = oauth
 
 
 def _read_google_oauth_settings() -> tuple[str, str, str]:
-    """Read Google OAuth credentials from config/env, reloading .env if newly added."""
+    """Return OAuth credentials loaded from the environment or local .env file."""
     client_id = str(current_app.config.get("GOOGLE_CLIENT_ID") or "").strip()
     client_secret = str(current_app.config.get("GOOGLE_CLIENT_SECRET") or "").strip()
     redirect_uri = str(current_app.config.get("GOOGLE_REDIRECT_URI") or "").strip()
-
-    if (not client_id or not client_secret) and not current_app.config.get("TESTING"):
-        from config import BASE_DIR
-
-        env_file = BASE_DIR / ".env"
-        if env_file.exists():
-            parsed: dict[str, str] = {}
-            for raw_line in env_file.read_text(encoding="utf-8").splitlines():
-                line = raw_line.strip()
-                if not line or line.startswith("#") or "=" not in line:
-                    continue
-                k, v = line.split("=", 1)
-                parsed[k.strip()] = v.strip().strip('"').strip("'")
-            client_id = client_id or parsed.get("GOOGLE_CLIENT_ID", "").strip()
-            client_secret = client_secret or parsed.get("GOOGLE_CLIENT_SECRET", "").strip()
-            redirect_uri = redirect_uri or parsed.get("GOOGLE_REDIRECT_URI", "").strip()
-
     return client_id, client_secret, redirect_uri
 
 
@@ -112,29 +115,44 @@ def login_required(view: Callable[..., Any]) -> Callable[..., Any]:
 
 
 def _is_safe_next_url(target: str | None) -> bool:
-    return bool(target) and target.startswith("/") and not target.startswith("//")
+    return bool(target) and target.startswith("/") and not target.startswith("//") and "\\" not in target
 
 
 def _upsert_google_user(google_sub: str, email: str, full_name: str, avatar_url: str = "") -> tuple[int, bool]:
-    """Find or create a Google-authenticated account. Returns (user_id, is_new)."""
+    """Find or create a Google user without replacing an existing password."""
     db = get_db()
     normalized_email = email.strip().lower()
-    existing = db.execute(
-        "SELECT id, auth_provider FROM Users WHERE google_sub = ? OR email = ?",
-        (google_sub, normalized_email),
+    existing_google_user = db.execute(
+        "SELECT id FROM Users WHERE google_sub = ?", (google_sub,)
     ).fetchone()
+    if existing_google_user is not None:
+        db.execute(
+            """
+            UPDATE Users
+            SET avatar_url = ?, updated_at = datetime('now')
+            WHERE id = ?
+            """,
+            (avatar_url, existing_google_user["id"]),
+        )
+        db.commit()
+        return int(existing_google_user["id"]), False
 
-    if existing is not None:
+    existing_email_user = db.execute(
+        "SELECT id, google_sub FROM Users WHERE email = ?", (normalized_email,)
+    ).fetchone()
+    if existing_email_user is not None:
+        if existing_email_user["google_sub"] not in (None, google_sub):
+            raise GoogleAccountConflict
         db.execute(
             """
             UPDATE Users
             SET google_sub = ?, auth_provider = 'google', avatar_url = ?, updated_at = datetime('now')
             WHERE id = ?
             """,
-            (google_sub, avatar_url, existing["id"]),
+            (google_sub, avatar_url, existing_email_user["id"]),
         )
         db.commit()
-        return int(existing["id"]), False
+        return int(existing_email_user["id"]), False
 
     random_pw = generate_password_hash(secrets.token_urlsafe(32))
     cur = db.execute(
@@ -246,15 +264,16 @@ def login() -> Any:
 
 @auth_bp.route("/auth/google", methods=["GET"])
 def google_login() -> Any:
-    """Start real Google OAuth 2.0 flow when configured; otherwise redirect to setup notice."""
+    """Start Google OAuth when configured; otherwise show the setup instructions."""
     next_url = request.args.get("next") or ""
     intent = request.args.get("intent", "login")
+    session.pop("oauth_next", None)
     if _is_safe_next_url(next_url):
         session["oauth_next"] = next_url
-    session["oauth_intent"] = "register" if intent == "register" else "login"
 
     client_id, client_secret, _ = _read_google_oauth_settings()
     if not client_id or not client_secret:
+        session.pop("oauth_next", None)
         flash(
             "Real Google Sign-In requires your GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env.",
             "warning",
@@ -262,84 +281,74 @@ def google_login() -> Any:
         target = "auth.register" if intent == "register" else "auth.login"
         return redirect(url_for(target, google_setup="1"))
 
-    state = secrets.token_urlsafe(24)
-    session["oauth_state"] = state
-    params = {
-        "client_id": client_id,
-        "redirect_uri": _google_redirect_uri(),
-        "response_type": "code",
-        "scope": "openid email profile",
-        "state": state,
-        "access_type": "online",
-        "prompt": "select_account",
-    }
-    return redirect(f"{GOOGLE_AUTH_URL}?{urllib.parse.urlencode(params)}")
+    google = current_app.extensions["google_oauth"].create_client("google")
+    return google.authorize_redirect(_google_redirect_uri(), prompt="select_account")
 
 
 @auth_bp.route("/auth/google/callback", methods=["GET"])
 def google_callback() -> Any:
-    """Complete Google OAuth 2.0 authorization code exchange and sign in/register user."""
-    error = request.args.get("error")
-    if error:
-        flash(f"Google sign-in was cancelled or denied ({error}).", "warning")
-        return redirect(url_for("auth.login"))
-
-    code = request.args.get("code", "")
-    state = request.args.get("state", "")
-    expected_state = session.pop("oauth_state", None)
-    if not expected_state or state != expected_state or not code:
-        flash("Invalid Google OAuth session state. Please try again.", "danger")
-        return redirect(url_for("auth.login"))
-
-    client_id, client_secret, _ = _read_google_oauth_settings()
-    token_payload = urllib.parse.urlencode(
-        {
-            "code": code,
-            "client_id": client_id,
-            "client_secret": client_secret,
-            "redirect_uri": _google_redirect_uri(),
-            "grant_type": "authorization_code",
-        }
-    ).encode("utf-8")
-
+    """Exchange Google's authorization code, fetch its profile, and sign in."""
+    next_url = session.pop("oauth_next", None)
+    google = current_app.extensions["google_oauth"].create_client("google")
     try:
-        req = urllib.request.Request(
-            GOOGLE_TOKEN_URL,
-            data=token_payload,
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
-        )
-        with urllib.request.urlopen(req, timeout=12) as resp:
-            tokens = json.loads(resp.read().decode("utf-8"))
-
-        access_token = tokens.get("access_token", "")
-        if not access_token:
-            raise ValueError("Missing access token in Google response.")
-
-        user_req = urllib.request.Request(
-            GOOGLE_USERINFO_URL,
-            headers={"Authorization": f"Bearer {access_token}"},
-        )
-        with urllib.request.urlopen(user_req, timeout=12) as resp:
-            userinfo = json.loads(resp.read().decode("utf-8"))
-    except (urllib.error.URLError, ValueError, KeyError, json.JSONDecodeError) as exc:
-        flash(f"Could not complete Google authentication: {exc}", "danger")
+        google.authorize_access_token(timeout=10)
+        response = google.get("userinfo", timeout=10)
+        response.raise_for_status()
+        userinfo = response.json()
+    except OAuthError as exc:
+        if exc.error == "invalid_client":
+            current_app.logger.warning("Google OAuth rejected the configured client credentials.")
+            flash(
+                "Google rejected these OAuth credentials. Confirm the Client ID and Client Secret belong to the same Web application client.",
+                "danger",
+            )
+        elif exc.error == "invalid_grant":
+            current_app.logger.warning("Google OAuth rejected the authorization code.")
+            flash(
+                "Google rejected the authorization code. Try again and confirm the callback URL exactly matches the Google client settings.",
+                "danger",
+            )
+        else:
+            current_app.logger.info("Google OAuth authorization was rejected or cancelled.")
+            flash("Google sign-in could not be completed. Please try again.", "warning")
+        return redirect(url_for("auth.login"))
+    except requests.RequestException:
+        current_app.logger.exception("Google user profile request failed.")
+        flash("Could not retrieve your Google profile. Please try again.", "danger")
+        return redirect(url_for("auth.login"))
+    except ValueError:
+        current_app.logger.warning("Google returned an invalid user profile response.")
+        flash("Google returned an invalid profile. Please try again.", "danger")
         return redirect(url_for("auth.login"))
 
-    if not userinfo.get("email") or not userinfo.get("sub"):
+    if not isinstance(userinfo, dict):
+        flash("Google returned an invalid profile. Please try again.", "danger")
+        return redirect(url_for("auth.login"))
+    email = userinfo.get("email")
+    google_sub = userinfo.get("sub")
+    if not isinstance(email, str) or not email.strip() or not isinstance(google_sub, str) or not google_sub:
         flash("Google did not return a verified email profile.", "danger")
         return redirect(url_for("auth.login"))
-    if userinfo.get("email_verified") is False:
+    if userinfo.get("email_verified") is not True:
         flash("Your Google email address must be verified before signing in.", "danger")
         return redirect(url_for("auth.login"))
 
-    user_id, is_new = _upsert_google_user(
-        google_sub=str(userinfo["sub"]),
-        email=str(userinfo["email"]),
-        full_name=str(userinfo.get("name") or userinfo["email"].split("@")[0]),
-        avatar_url=str(userinfo.get("picture") or ""),
-    )
-    next_url = session.pop("oauth_next", None)
-    session.pop("oauth_intent", None)
+    full_name = userinfo.get("name")
+    avatar_url = userinfo.get("picture")
+    try:
+        user_id, is_new = _upsert_google_user(
+            google_sub=google_sub,
+            email=email,
+            full_name=full_name.strip() if isinstance(full_name, str) and full_name.strip() else email.split("@")[0],
+            avatar_url=avatar_url if isinstance(avatar_url, str) else "",
+        )
+    except GoogleAccountConflict:
+        flash(
+            "This email is already linked to a different Google account. Sign in with the linked account or your password.",
+            "danger",
+        )
+        return redirect(url_for("auth.login"))
+
     session.clear()
     session["user_id"] = user_id
 

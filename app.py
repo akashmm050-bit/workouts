@@ -11,7 +11,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from config import Config
 from database.db import init_app_db
 from routes import api_bp, auth_bp, page_bp
-from routes.auth_routes import load_logged_in_user
+from routes.auth_routes import init_google_oauth, load_logged_in_user
 
 
 def create_app(config_class: type[Config] = Config, seed: bool = True) -> Flask:
@@ -22,6 +22,7 @@ def create_app(config_class: type[Config] = Config, seed: bool = True) -> Flask:
     # Trust X-Forwarded-* headers behind cloud HTTPS reverse proxies (Render, Railway, etc.)
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
+    init_google_oauth(app)
     init_app_db(app, seed=seed)
 
     @app.before_request

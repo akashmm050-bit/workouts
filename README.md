@@ -151,8 +151,23 @@ All **17 unit and integration tests** cover database schema, AST evaluation, rul
 
 ### Google OAuth 2.0 Sign-In & Registration
 - Unified **Log In | Create Account** tabs with **Continue with Google** / **Sign up with Google** on `/login` and `/register`.
-- Copy `.env.example` to `.env` and populate `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI=http://127.0.0.1:5000/auth/google/callback` to connect live Google OAuth 2.0 accounts (read automatically without needing to restart).
-- There is no local/mock Google preview bypass; clicking **Continue with Google** opens Google's real OAuth account chooser once `.env` credentials are configured, or shows the exact Cloud Console setup steps if not yet configured.
+- The flow uses Authlib, checks OAuth state, requests the Google user profile, and requires Google's `email_verified` claim before account creation or linking. Existing local password hashes are preserved when a verified Google email is linked.
+- The local `.env` file is ignored by Git. Create it from the example only when it does not already exist:
+
+  ```powershell
+  if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+  notepad .env
+  ```
+
+- In `.env`, paste the real values from Google Cloud Console into `GOOGLE_CLIENT_ID=` and `GOOGLE_CLIENT_SECRET=`. Keep the callback exactly `GOOGLE_REDIRECT_URI=http://127.0.0.1:5000/auth/google/callback`. Generate a Flask session secret with `python -c "import secrets; print(secrets.token_hex(32))"` and paste the output after `SECRET_KEY=`. Keep `SESSION_COOKIE_SECURE=false` for local HTTP; set it to `true` when the app is served over HTTPS. Restart the app after editing `.env`.
+- To create the Google credentials:
+  1. Open [Google Cloud Console](https://console.cloud.google.com/) and create or select a project.
+  2. Open **Google Auth Platform** and configure the consent screen/branding: app name, support email, audience, and developer contact email. The app requests only `openid`, `email`, and `profile`.
+  3. If using an **External** audience while the app is in **Testing**, open **Audience → Test users → Add users** and add the Google account email you will use to test sign-in.
+  4. Open **Clients → Create client**, choose **Web application**, and add `http://127.0.0.1:5000` under **Authorized JavaScript origins**.
+  5. Add `http://127.0.0.1:5000/auth/google/callback` under **Authorized redirect URIs**, then create the client.
+  6. Copy the displayed **Client ID** into `GOOGLE_CLIENT_ID=` and **Client secret** into `GOOGLE_CLIENT_SECRET=` in the local `.env`. Do not paste either value into source code or commit `.env`.
+- Install the project requirements with `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`, then run `.\.venv\Scripts\python.exe app.py` and open `http://127.0.0.1:5000/login`. If credentials are missing, the login button shows setup instructions instead of simulating a login.
 
 ### AI Auto-Build & Exercise Library Compatibility Analysis
 - **My Plan (`/recommendations`)**: Features **AI Body & Metabolic Analysis** (archetype, BMI, BMR/TDEE, daily calories, protein, target HR zone, hydration, sleep, split) and **✦ AI Auto-Build Body Plan** with body-focus selection (`Auto`, `Full Body`, `Upper Body`, `Lower Body`, `Core & Stability`, `Fat Loss & Cardio`, `Mobility & Posture`).

@@ -6,12 +6,16 @@ import os
 import secrets
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 BASE_DIR = Path(__file__).resolve().parent
 INSTANCE_DIR = BASE_DIR / "instance"
 
+load_dotenv(BASE_DIR / ".env")
+
 
 def _load_or_create_secret_key() -> str:
-    env_key = os.environ.get("SECRET_KEY")
+    env_key = os.getenv("SECRET_KEY")
     if env_key:
         return env_key
     INSTANCE_DIR.mkdir(parents=True, exist_ok=True)
@@ -25,25 +29,6 @@ def _load_or_create_secret_key() -> str:
     return generated
 
 
-def _load_dotenv_if_present() -> None:
-    """Minimal .env loader (no extra dependency) for optional Google OAuth keys."""
-    env_file = BASE_DIR / ".env"
-    if not env_file.exists():
-        return
-    for raw_line in env_file.read_text(encoding="utf-8").splitlines():
-        line = raw_line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, val = line.split("=", 1)
-        key = key.strip()
-        val = val.strip().strip('"').strip("'")
-        if key and key not in os.environ:
-            os.environ[key] = val
-
-
-_load_dotenv_if_present()
-
-
 class Config:
     """Default application configuration."""
 
@@ -53,13 +38,17 @@ class Config:
     )
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
+    SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "false").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+    }
     JSON_SORT_KEYS = False
     TESTING = False
 
-    # Optional Google OAuth 2.0 credentials (set via env or .env file)
-    GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
-    GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
-    GOOGLE_REDIRECT_URI = os.environ.get("GOOGLE_REDIRECT_URI", "").strip()
+    GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
+    GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET", "").strip()
+    GOOGLE_REDIRECT_URI = os.getenv("GOOGLE_REDIRECT_URI", "").strip()
 
 
 class TestConfig(Config):
